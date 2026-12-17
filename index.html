@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RJRH LUCKY DRAW 2026</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #070d19;
+      --card: #131f35;
+      --card-2: #0a1222;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --gold: #fbbf24;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --border: #253654;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      background: radial-gradient(circle at 50% -10%, #172a4d 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 28px;
+      overflow-x: hidden;
+    }
+
+    /* โซนตรวจจับการเลื่อนเมาส์ด้านบน + เมนูซ่อนอัตโนมัติ */
+    .top-hover-zone {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 68px;
+      z-index: 50;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding-top: 10px;
+      pointer-events: none;
+    }
+    .top-hover-trigger {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 18px;
+      z-index: 49;
+    }
+    .floating-nav {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      padding: 6px 10px;
+      border-radius: 999px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(-24px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .floating-nav.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      background: var(--gold);
+      color: #1c1303;
+    }
+
+    .app {
+      position: relative;
+      z-index: 10;
+      max-width: 1520px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* หัวข้อหลักด้านบน */
+    .hero-header {
+      text-align: center;
+      padding: 6px 16px 18px;
+    }
+    .hero-title {
+      margin: 0;
+      font-size: clamp(32px, 4.6vw, 54px);
+      font-weight: 900;
+      letter-spacing: 2.5px;
+      background: linear-gradient(90deg, #fde68a 0%, #fbbf24 45%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* จอสุ่มใหญ่กว่า Dashboard เมื่อเปิดเต็มจอ */
+    .grid-draw {
+      display: grid;
+      grid-template-columns: minmax(0, 2.2fr) minmax(320px, 1fr);
+      gap: 24px;
+      align-items: stretch;
+    }
+    @media (max-width: 960px) {
+      .grid-draw { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+      display: flex;
+      flex-direction: column;
+    }
+    .draw-card {
+      padding: 28px 34px;
+    }
+    h2, h3 { margin: 0 0 12px; }
+
+    .stage {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 52px 24px;
+      text-align: center;
+      margin: 8px 0 24px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      min-height: 360px;
+    }
+
+    /* วงล้อตัวเลข 6 หลักขนาดใหญ่ */
+    .reels-wrap {
+      display: flex;
+      gap: clamp(10px, 1.5vw, 22px);
+      justify-content: center;
+      align-items: center;
+      flex-wrap: nowrap;
+    }
+    .reel {
+      position: relative;
+      width: clamp(62px, 8.8vw, 118px);
+      height: clamp(98px, 13.5vw, 168px);
+      overflow: hidden;
+      border-radius: 20px;
+      background: linear-gradient(180deg, #070d1a 0%, #111e36 50%, #070d1a 100%);
+      border: 2px solid #2b3f63;
+      box-shadow:
+        inset 0 16px 24px rgba(0, 0, 0, 0.8),
+        inset 0 -16px 24px rgba(0, 0, 0, 0.8),
+        0 10px 24px rgba(0, 0, 0, 0.4);
+      transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+    }
+    .reel.spinning {
+      border-color: rgba(56, 189, 248, 0.75);
+    }
+    .reel.locked {
+      border-color: var(--gold);
+      box-shadow:
+        inset 0 12px 20px rgba(0, 0, 0, 0.7),
+        inset 0 -12px 20px rgba(0, 0, 0, 0.7),
+        0 0 28px rgba(251, 191, 36, 0.35);
+      transform: translateY(-4px);
+    }
+    .reel::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 2px;
+      background: rgba(251, 191, 36, 0.25);
+      pointer-events: none;
+    }
+    .reel-strip {
+      display: flex;
+      flex-direction: column;
+      will-change: transform;
+    }
+    .reel-digit {
+      height: var(--reel-h, 150px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Courier New", Courier, monospace;
+      font-size: clamp(54px, 7.8vw, 112px);
+      font-weight: 800;
+      color: var(--gold);
+      line-height: 1;
+      user-select: none;
+    }
+    .reel.spinning .reel-digit {
+      color: #e0f2fe;
+    }
+
+    .result-info {
+      margin-top: 26px;
+      min-height: 82px;
+    }
+    .result-name {
+      font-size: clamp(30px, 3.6vw, 48px);
+      font-weight: 800;
+    }
+    .result-dept {
+      color: var(--muted);
+      font-size: clamp(18px, 2vw, 26px);
+      margin-top: 6px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+    }
+    button.action {
+      border: none;
+      border-radius: 12px;
+      padding: 14px 30px;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button.action:active { transform: scale(0.98); }
+    button.action:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--gold); color: #1c1303; }
+    .btn-success { background: var(--accent-2); color: #052e16; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 10px;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); }
+    .stat-value { font-size: 22px; font-weight: 800; margin-top: 2px; }
+    .table-wrap {
+      max-height: 410px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th, td {
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .mono { font-family: "Courier New", Courier, monospace; }
+
+    .admin-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 820px) {
+      .admin-grid { grid-template-columns: 1fr; }
+    }
+    .upload-box {
+      border: 1px dashed #475569;
+      border-radius: 12px;
+      padding: 18px;
+      background: rgba(10, 18, 34, 0.55);
+      margin-top: 10px;
+    }
+    .upload-box input[type="file"] {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 14px;
+      width: 100%;
+    }
+    .status-pill {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    /* Popup ขนาดใหญ่ขึ้น + พลุแฟร์อยู่ระดับเดียวกับ Popup */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 60;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      position: relative;
+      z-index: 62;
+      background: var(--card);
+      border: 2px solid rgba(251, 191, 36, 0.45);
+      border-radius: 24px;
+      max-width: 640px;
+      width: 100%;
+      padding: 40px 36px;
+      text-align: center;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+    }
+    .modal h3 {
+      font-size: clamp(22px, 2.6vw, 30px);
+      margin-bottom: 14px;
+    }
+    .modal-code {
+      font-family: "Courier New", Courier, monospace;
+      font-size: clamp(54px, 7.5vw, 84px);
+      letter-spacing: 6px;
+      font-weight: 900;
+      color: var(--gold);
+      margin: 10px 0 12px;
+      line-height: 1.05;
+    }
+    .modal .result-name {
+      font-size: clamp(28px, 3.6vw, 42px);
+      margin-top: 6px;
+    }
+    .modal .result-dept {
+      font-size: clamp(18px, 2.2vw, 26px);
+      margin-top: 6px;
+    }
+    .modal .meta {
+      font-size: 17px;
+      margin-top: 16px;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      margin-top: 28px;
+      flex-wrap: wrap;
+    }
+    .modal-actions button.action {
+      padding: 15px 34px;
+      font-size: 18px;
+      border-radius: 14px;
+    }
+
+    /* แคนวาสพลุแฟร์อยู่ระดับเดียวกับ Popup */
+    #flareCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 65;
+    }
+  </style>
+</head>
+<body>
+  <!-- พื้นที่ขอบบนสำหรับเรียกเมนูเมื่อเลื่อนเมาส์ขึ้นไป -->
+  <div class="top-hover-trigger" id="topHoverTrigger"></div>
+  <div class="top-hover-zone">
+    <nav class="floating-nav" id="floatingNav" aria-label="เมนูสลับหน้า">
+      <button class="tab-btn active" data-tab="drawPage">หน้าสุ่ม &amp; Dashboard</button>
+      <button class="tab-btn" data-tab="adminPage">จัดการข้อมูล (CSV / Excel)</button>
+    </nav>
+  </div>
+
+  <div class="app">
+    <header class="hero-header">
+      <h1 class="hero-title">RJRH LUCKY DRAW 2026</h1>
+    </header>
+
+    <!-- หน้าที่ 1: หน้าสุ่ม + Dashboard -->
+    <main class="page active" id="drawPage">
+      <div class="grid-draw">
+        <div class="card draw-card">
+          <h2>สุ่มจับรางวัลพนักงาน</h2>
+
+          <div class="stage">
+            <div class="reels-wrap" id="reelsWrap" aria-label="วงล้อรหัสพนักงาน 6 หลัก">
+              <div class="reel"><div class="reel-strip"></div></div>
+              <div class="reel"><div class="reel-strip"></div></div>
+              <div class="reel"><div class="reel-strip"></div></div>
+              <div class="reel"><div class="reel-strip"></div></div>
+              <div class="reel"><div class="reel-strip"></div></div>
+              <div class="reel"><div class="reel-strip"></div></div>
+            </div>
+            <div class="result-info">
+              <div class="result-name" id="nameDisplay"></div>
+              <div class="result-dept" id="deptDisplay"></div>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button class="action btn-primary" id="drawBtn">สุ่มรางวัล (Enter)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Dashboard ผู้ได้รับรางวัล</h2>
+          <div class="stats-row">
+            <div class="stat-box">
+              <div class="stat-label">ผู้มีสิทธิ์คงเหลือ</div>
+              <div class="stat-value" id="statEligible">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">แจกไปแล้ว</div>
+              <div class="stat-value" id="statWinners" style="color: var(--accent-2);">0</div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 64px;">ลำดับ</th>
+                  <th>รหัส</th>
+                  <th>ชื่อ</th>
+                  <th>แผนก</th>
+                </tr>
+              </thead>
+              <tbody id="winnersBody">
+                <tr>
+                  <td colspan="4" style="color: var(--muted); text-align: center; padding: 24px;">
+                    ยังไม่มีผู้ได้รับรางวัล
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- หน้าที่ 2: จัดการอัปโหลด CSV และดึงผล Excel -->
+    <section class="page" id="adminPage">
+      <div class="admin-grid">
+        <div class="card">
+          <h2>1. อัปโหลดรายชื่อผู้มีสิทธิ์ (CSV)</h2>
+          <div class="meta">
+            รองรับไฟล์ <code>.csv</code> โดยอ่านตามคอลัมน์:<br />
+            <strong>Col A</strong> = รหัสพนักงาน (เติม 0 นำหน้าให้ครบ 6 หลักอัตโนมัติ)<br />
+            <strong>Col B</strong> = ชื่อ &nbsp;|&nbsp; <strong>Col C</strong> = แผนก
+          </div>
+          <div class="upload-box">
+            <strong>เลือกไฟล์ CSV จากเครื่องเพื่อบันทึกลง Supabase</strong>
+            <input type="file" id="csvInput" accept=".csv,text/csv" />
+          </div>
+          <div class="meta" id="adminPoolInfo" style="margin-top: 14px;">
+            สถานะปัจจุบัน: กำลังโหลดข้อมูลจาก Supabase...
+          </div>
+          <div class="status-pill" id="dbStatus">เชื่อมต่อ Supabase แล้ว</div>
+        </div>
+
+        <div class="card">
+          <h2>2. ดึงผลรางวัล (Export Excel)</h2>
+          <div class="meta">
+            ดาวน์โหลดรายชื่อผู้ได้รับรางวัลทั้งหมดตามลำดับที่ โดยบังคับรหัสพนักงานเป็นข้อความเพื่อไม่ให้เลข <code>0</code> นำหน้าหายใน Excel
+          </div>
+          <div style="margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="action btn-success" id="exportBtn" disabled>ดาวน์โหลด Excel (.xlsx)</button>
+            <button class="action btn-ghost" id="refreshBtn">รีเฟรชข้อมูลล่าสุด</button>
+            <button class="action btn-danger" id="resetBtn">ล้างผลรางวัล (คืนสิทธิ์ทุกคน)</button>
+          </div>
+          <div class="meta" id="adminWinnerInfo" style="margin-top: 14px;">
+            ผู้ได้รับรางวัลที่พร้อม Export: 0 คน
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Popup ถามยืนยันก่อนลบและบันทึก -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal">
+      <h3>ยืนยันบันทึกผลและลบรหัสออกจากรอบสุ่ม?</h3>
+      <div class="modal-code" id="modalCode">000222</div>
+      <div class="result-name" id="modalName">นายทดสอบ</div>
+      <div class="result-dept" id="modalDept">แผนก ER</div>
+      <div class="meta">
+        ลำดับที่ <strong id="modalOrder">1</strong>
+      </div>
+      <div class="modal-actions">
+        <button class="action btn-success" id="confirmWinBtn">ยืนยัน</button>
+        <button class="action btn-danger" id="cancelWinBtn">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- แคนวาสพลุแฟร์อยู่ระดับเดียวกับ Popup -->
+  <canvas id="flareCanvas"></canvas>
+
+  <script>
+    // ==================== ตั้งค่าเชื่อมต่อ Supabase ====================
+    const SUPABASE_URL = "https://kmbikriatxazigzmkcnb.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImttYmlrcmlhdHhhemlnem1rY25iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDMzNDMsImV4cCI6MjExMzA3OTM0M30.dMCeAVZxhS-Is97-Yn-sLQpdvkRyULLsfDjBRyNnAkE";
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function pad6(val) {
+      const digits = String(val ?? "").replace(/\D/g, "");
+      return digits.padStart(6, "0").slice(-6);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // ==================== ระบบเสียง (Web Audio API) ====================
+    let audioCtx = null;
+    let spinSoundTimer = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playTickSound(pitch = 620, duration = 0.035, vol = 0.08) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(pitch, now);
+      osc.frequency.exponentialRampToValueAtTime(pitch * 0.65, now + duration);
+
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function playLockSound(reelIndex) {
+      if (!audioCtx) return;
+      const baseFreqs = [520, 585, 650, 720, 800, 920];
+      const freq = baseFreqs[reelIndex] || 660;
+      const now = audioCtx.currentTime;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.09);
+
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.11);
+    }
+
+    function startSpinSoundLoop() {
+      stopSpinSoundLoop();
+      ensureAudio();
+      spinSoundTimer = setInterval(() => {
+        if (!isSpinning) return;
+        const randomPitch = 460 + Math.random() * 240;
+        playTickSound(randomPitch, 0.03, 0.06);
+      }, 75);
+    }
+
+    function stopSpinSoundLoop() {
+      if (spinSoundTimer) {
+        clearInterval(spinSoundTimer);
+        spinSoundTimer = null;
+      }
+    }
+
+    function playWinnerFanfare() {
+      ensureAudio();
+      if (!audioCtx) return;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      const now = audioCtx.currentTime;
+
+      notes.forEach((freq, idx) => {
+        const start = now + idx * 0.11;
+        const dur = idx === notes.length - 1 ? 0.55 : 0.22;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = idx === notes.length - 1 ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, start);
+
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.16, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + dur + 0.02);
+      });
+    }
+
+    // ==================== ระบบพลุแฟร์ระดับเดียวกับ Popup ====================
+    const flareCanvas = document.getElementById("flareCanvas");
+    const flareCtx = flareCanvas.getContext("2d");
+    let flareParticles = [];
+    let flareRafId = null;
+
+    function resizeFlareCanvas() {
+      flareCanvas.width = window.innerWidth;
+      flareCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeFlareCanvas);
+    resizeFlareCanvas();
+
+    function launchFlareBurst() {
+      const colors = ["#fbbf24", "#fde047", "#38bdf8", "#4ade80", "#fb7185", "#f97316"];
+      const modalEl = document.querySelector(".modal");
+      const rect = modalEl ? modalEl.getBoundingClientRect() : null;
+
+      const midY = rect ? rect.top + rect.height * 0.48 : flareCanvas.height * 0.5;
+      const leftX = rect ? Math.max(40, rect.left - 24) : flareCanvas.width * 0.25;
+      const rightX = rect ? Math.min(flareCanvas.width - 40, rect.right + 24) : flareCanvas.width * 0.75;
+
+      const origins = [
+        { x: leftX, y: midY, spreadStart: -Math.PI * 0.92, spreadRange: Math.PI * 0.65 },
+        { x: rightX, y: midY, spreadStart: -Math.PI * 0.73, spreadRange: Math.PI * 0.65 }
+      ];
+
+      origins.forEach((origin) => {
+        const count = 75;
+        for (let i = 0; i < count; i++) {
+          const angle = origin.spreadStart + Math.random() * origin.spreadRange;
+          const speed = 5 + Math.random() * 11;
+          flareParticles.push({
+            x: origin.x,
+            y: origin.y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.5,
+            size: 2.8 + Math.random() * 4.5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            alpha: 1,
+            decay: 0.012 + Math.random() * 0.013,
+            gravity: 0.18,
+            drag: 0.985,
+            trail: []
+          });
+        }
+      });
+
+      if (!flareRafId) {
+        flareRafId = requestAnimationFrame(updateFlares);
+      }
+    }
+
+    function updateFlares() {
+      flareCtx.clearRect(0, 0, flareCanvas.width, flareCanvas.height);
+
+      for (let i = flareParticles.length - 1; i >= 0; i--) {
+        const p = flareParticles[i];
+        p.trail.push({ x: p.x, y: p.y, alpha: p.alpha });
+        if (p.trail.length > 6) p.trail.shift();
+
+        p.vx *= p.drag;
+        p.vy = p.vy * p.drag + p.gravity;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= p.decay;
+
+        if (p.alpha <= 0) {
+          flareParticles.splice(i, 1);
+          continue;
+        }
+
+        for (let t = 0; t < p.trail.length; t++) {
+          const pt = p.trail[t];
+          flareCtx.save();
+          flareCtx.globalAlpha = Math.max(0, pt.alpha * ((t + 1) / p.trail.length) * 0.45);
+          flareCtx.fillStyle = p.color;
+          flareCtx.beginPath();
+          flareCtx.arc(pt.x, pt.y, p.size * 0.7, 0, Math.PI * 2);
+          flareCtx.fill();
+          flareCtx.restore();
+        }
+
+        flareCtx.save();
+        flareCtx.globalAlpha = Math.max(0, p.alpha);
+        flareCtx.shadowBlur = 16;
+        flareCtx.shadowColor = p.color;
+        flareCtx.fillStyle = p.color;
+        flareCtx.beginPath();
+        flareCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        flareCtx.fill();
+        flareCtx.restore();
+      }
+
+      if (flareParticles.length > 0) {
+        flareRafId = requestAnimationFrame(updateFlares);
+      } else {
+        flareRafId = null;
+      }
+    }
+
+    // ==================== ระบบวงล้อและข้อมูล ====================
+    let eligibleList = [];
+    let winnersList = [];
+    let isSpinning = false;
+    let isModalOpen = false;
+    let currentCandidate = null;
+    let activeTab = "drawPage";
+    let hideNavTimer = null;
+    let rafId = null;
+
+    const floatingNav = document.getElementById("floatingNav");
+    const topHoverTrigger = document.getElementById("topHoverTrigger");
+
+    const reelElements = Array.from(document.querySelectorAll(".reel"));
+    const reelStrips = reelElements.map((r) => r.querySelector(".reel-strip"));
+    const nameDisplay = document.getElementById("nameDisplay");
+    const deptDisplay = document.getElementById("deptDisplay");
+    const drawBtn = document.getElementById("drawBtn");
+    const statEligible = document.getElementById("statEligible");
+    const statWinners = document.getElementById("statWinners");
+    const winnersBody = document.getElementById("winnersBody");
+
+    const csvInput = document.getElementById("csvInput");
+    const exportBtn = document.getElementById("exportBtn");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const adminPoolInfo = document.getElementById("adminPoolInfo");
+    const adminWinnerInfo = document.getElementById("adminWinnerInfo");
+    const dbStatus = document.getElementById("dbStatus");
+
+    const confirmModal = document.getElementById("confirmModal");
+    const modalCode = document.getElementById("modalCode");
+    const modalName = document.getElementById("modalName");
+    const modalDept = document.getElementById("modalDept");
+    const modalOrder = document.getElementById("modalOrder");
+    const confirmWinBtn = document.getElementById("confirmWinBtn");
+    const cancelWinBtn = document.getElementById("cancelWinBtn");
+
+    function setDbStatus(text, isError = false) {
+      dbStatus.textContent = text;
+      dbStatus.style.color = isError ? "#f87171" : "#4ade80";
+      dbStatus.style.background = isError ? "rgba(239,68,68,0.15)" : "rgba(34,197,94,0.15)";
+      dbStatus.style.borderColor = isError ? "rgba(239,68,68,0.35)" : "rgba(34,197,94,0.3)";
+    }
+
+    const LOOP_COPIES = 6;
+    function buildReelStrips() {
+      reelStrips.forEach((strip, idx) => {
+        let html = "";
+        for (let c = 0; c < LOOP_COPIES; c++) {
+          for (let d = 0; d <= 9; d++) {
+            html += `<div class="reel-digit">${d}</div>`;
+          }
+        }
+        strip.innerHTML = html;
+        reelElements[idx].classList.remove("spinning", "locked");
+      });
+    }
+
+    function getDigitHeight(idx) {
+      return reelElements[idx].clientHeight || 150;
+    }
+
+    function setReelsToCode(codeStr, lock = false) {
+      const padded = pad6(codeStr);
+      for (let i = 0; i < 6; i++) {
+        const h = getDigitHeight(i);
+        reelElements[i].style.setProperty("--reel-h", `${h}px`);
+        const digit = Number(padded[i]) || 0;
+        const pos = (20 + digit) * h;
+        reelStrips[i].style.transform = `translate3d(0, ${-pos}px, 0)`;
+        reelElements[i].classList.remove("spinning");
+        reelElements[i].classList.toggle("locked", lock);
+      }
+    }
+
+    function showNav() {
+      clearTimeout(hideNavTimer);
+      floatingNav.classList.add("visible");
+    }
+
+    function scheduleHideNav() {
+      clearTimeout(hideNavTimer);
+      if (activeTab === "adminPage") return;
+      hideNavTimer = setTimeout(() => {
+        floatingNav.classList.remove("visible");
+      }, 450);
+    }
+
+    topHoverTrigger.addEventListener("mouseenter", showNav);
+    floatingNav.addEventListener("mouseenter", showNav);
+    floatingNav.addEventListener("mouseleave", scheduleHideNav);
+    document.addEventListener("mousemove", (e) => {
+      if (e.clientY <= 24) {
+        showNav();
+      } else if (!floatingNav.matches(":hover")) {
+        scheduleHideNav();
+      }
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (isSpinning) return;
+        const target = btn.dataset.tab;
+        activeTab = target;
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === target));
+        if (activeTab === "adminPage") {
+          showNav();
+        } else {
+          scheduleHideNav();
+        }
+        if (target === "drawPage") {
+          setReelsToCode(currentCandidate ? currentCandidate.code : "000000", false);
+        }
+      });
+    });
+
+    // ดึงข้อมูลจาก Supabase ทั้งสองตาราง
+    async function fetchAllFromSupabase() {
+      try {
+        const [{ data: emps, error: empErr }, { data: wins, error: winErr }] = await Promise.all([
+          supabaseClient
+            .from("employees")
+            .select("emp_code, full_name, department, is_eligible")
+            .eq("is_eligible", true)
+            .order("emp_code", { ascending: true }),
+          supabaseClient
+            .from("winners")
+            .select("id, draw_order, emp_code, full_name, department, won_at")
+            .order("draw_order", { ascending: true })
+        ]);
+
+        if (empErr) throw empErr;
+        if (winErr) throw winErr;
+
+        eligibleList = (emps || []).map((e) => ({
+          code: pad6(e.emp_code),
+          name: e.full_name || "",
+          dept: e.department || ""
+        }));
+
+        winnersList = (wins || []).map((w) => ({
+          order: w.draw_order,
+          code: pad6(w.emp_code),
+          name: w.full_name || "",
+          dept: w.department || ""
+        }));
+
+        setDbStatus("เชื่อมต่อ Supabase ปกติ");
+        renderAll();
+      } catch (err) {
+        console.error(err);
+        setDbStatus("เชื่อมต่อ Supabase ไม่สำเร็จ", true);
+        adminPoolInfo.textContent = "ไม่สามารถโหลดข้อมูลจาก Supabase ได้ กรุณาตรวจสอบว่าสร้างตารางและรัน SQL แล้ว";
+      }
+    }
+
+    function renderAll() {
+      statEligible.textContent = String(eligibleList.length);
+      statWinners.textContent = String(winnersList.length);
+      adminPoolInfo.textContent = `สถานะปัจจุบัน: มีรายชื่อผู้มีสิทธิ์ ${eligibleList.length} คน`;
+      adminWinnerInfo.textContent = `ผู้ได้รับรางวัลที่พร้อม Export: ${winnersList.length} คน`;
+
+      exportBtn.disabled = winnersList.length === 0;
+      drawBtn.disabled = isSpinning || eligibleList.length === 0;
+
+      if (winnersList.length === 0) {
+        winnersBody.innerHTML = `
+          <tr>
+            <td colspan="4" style="color: var(--muted); text-align: center; padding: 24px;">
+              ยังไม่มีผู้ได้รับรางวัล
+            </td>
+          </tr>`;
+        return;
+      }
+
+      winnersBody.innerHTML = winnersList
+        .map(
+          (w) => `
+          <tr>
+            <td><strong>#${w.order}</strong></td>
+            <td class="mono">${w.code}</td>
+            <td>${escapeHtml(w.name)}</td>
+            <td>${escapeHtml(w.dept)}</td>
+          </tr>`
+        )
+        .join("");
+    }
+
+    function getRandomIndex(max) {
+      if (window.crypto && window.crypto.getRandomValues) {
+        const arr = new Uint32Array(1);
+        window.crypto.getRandomValues(arr);
+        return arr[0] % max;
+      }
+      return Math.floor(Math.random() * max);
+    }
+
+    function startAutoDraw() {
+      if (isSpinning || isModalOpen || eligibleList.length === 0) return;
+
+      ensureAudio();
+      isSpinning = true;
+      drawBtn.disabled = true;
+      nameDisplay.textContent = "";
+      deptDisplay.textContent = "";
+
+      const pickedIdx = getRandomIndex(eligibleList.length);
+      const winner = eligibleList[pickedIdx];
+      const targetDigits = pad6(winner.code).split("").map(Number);
+
+      const totalDuration = 3500 + Math.random() * 1500;
+      const firstStop = Math.max(900, totalDuration * 0.26);
+      const stepGap = (totalDuration - firstStop) / 5;
+      const stopTimes = [0, 1, 2, 3, 4, 5].map((idx) => firstStop + idx * stepGap);
+
+      const cyclePx = 10;
+      const speeds = [28, 30, 32, 34, 36, 38];
+
+      const heights = reelElements.map((_, i) => {
+        const h = getDigitHeight(i);
+        reelElements[i].style.setProperty("--reel-h", `${h}px`);
+        reelElements[i].classList.remove("locked");
+        reelElements[i].classList.add("spinning");
+        return h;
+      });
+
+      const positions = targetDigits.map((d) => 20 + d);
+      const lockedFlags = [false, false, false, false, false, false];
+      const startTime = performance.now();
+      let lastTime = startTime;
+
+      startSpinSoundLoop();
+
+      function animate(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const elapsed = now - startTime;
+
+        let lockedCount = 0;
+
+        for (let i = 0; i < 6; i++) {
+          const stopAt = stopTimes[i];
+          const decelWindow = 420;
+
+          if (elapsed >= stopAt) {
+            positions[i] = 30 + targetDigits[i];
+            if (!lockedFlags[i]) {
+              lockedFlags[i] = true;
+              reelElements[i].classList.remove("spinning");
+              reelElements[i].classList.add("locked");
+              playLockSound(i);
+            }
+            lockedCount++;
+          } else if (elapsed > stopAt - decelWindow) {
+            const targetPos = 30 + targetDigits[i];
+            const remaining = Math.max(0, targetPos - positions[i]);
+            const step = remaining * (1 - Math.pow(1 - dt * 10, 2));
+            positions[i] = Math.min(targetPos, positions[i] + Math.max(step, dt * 3));
+          } else {
+            positions[i] += speeds[i] * dt;
+            if (positions[i] >= 40) {
+              positions[i] -= cyclePx;
+            }
+          }
+
+          reelStrips[i].style.transform = `translate3d(0, ${-positions[i] * heights[i]}px, 0)`;
+        }
+
+        if (lockedCount < 6) {
+          rafId = requestAnimationFrame(animate);
+        } else {
+          stopSpinSoundLoop();
+          isSpinning = false;
+          currentCandidate = winner;
+          nameDisplay.textContent = winner.name;
+          deptDisplay.textContent = winner.dept;
+          renderAll();
+          openConfirmModal(winner);
+          playWinnerFanfare();
+          launchFlareBurst();
+        }
+      }
+
+      rafId = requestAnimationFrame(animate);
+    }
+
+    function openConfirmModal(candidate) {
+      isModalOpen = true;
+      modalCode.textContent = candidate.code;
+      modalName.textContent = candidate.name || "-";
+      modalDept.textContent = candidate.dept || "-";
+      modalOrder.textContent = String(winnersList.length + 1);
+      confirmModal.classList.add("show");
+    }
+
+    function closeConfirmModal() {
+      isModalOpen = false;
+      confirmModal.classList.remove("show");
+    }
+
+    // ยืนยัน: บันทึกผู้ได้รับรางวัลลง Supabase และตัดสิทธิ์ออกจากตารางสุ่ม
+    confirmWinBtn.addEventListener("click", async () => {
+      if (!currentCandidate) return;
+      const candidate = currentCandidate;
+      confirmWinBtn.disabled = true;
+
+      try {
+        const nextOrder = winnersList.length + 1;
+
+        const { error: updErr } = await supabaseClient
+          .from("employees")
+          .update({ is_eligible: false })
+          .eq("emp_code", candidate.code);
+
+        if (updErr) throw updErr;
+
+        const { error: insErr } = await supabaseClient
+          .from("winners")
+          .insert({
+            draw_order: nextOrder,
+            emp_code: candidate.code,
+            full_name: candidate.name,
+            department: candidate.dept
+          });
+
+        if (insErr) throw insErr;
+
+        currentCandidate = null;
+        closeConfirmModal();
+        await fetchAllFromSupabase();
+      } catch (err) {
+        console.error(err);
+        alert("บันทึกผลลง Supabase ไม่สำเร็จ กรุณาลองอีกครั้ง");
+      } finally {
+        confirmWinBtn.disabled = false;
+      }
+    });
+
+    cancelWinBtn.addEventListener("click", () => {
+      currentCandidate = null;
+      closeConfirmModal();
+      nameDisplay.textContent = "";
+      deptDisplay.textContent = "";
+    });
+
+    drawBtn.addEventListener("click", startAutoDraw);
+
+    // อัปโหลด CSV แล้วบันทึกลง Supabase
+    csvInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      Papa.parse(file, {
+        header: false,
+        skipEmptyLines: true,
+        complete: async (results) => {
+          const cleaned = results.data
+            .map((cols) => ({
+              colA: String(cols[0] ?? "").trim(),
+              colB: String(cols[1] ?? "").trim(),
+              colC: String(cols[2] ?? "").trim()
+            }))
+            .filter((r, idx) => {
+              if (idx === 0 && !/\d/.test(r.colA)) return false;
+              return r.colA !== "" || r.colB !== "" || r.colC !== "";
+            })
+            .map((r) => ({
+              emp_code: pad6(r.colA),
+              full_name: r.colB,
+              department: r.colC,
+              is_eligible: true
+            }));
+
+          if (cleaned.length === 0) {
+            alert("ไม่พบข้อมูลที่อ่านได้ในไฟล์ CSV กรุณาตรวจสอบ Col A, B, C");
+            return;
+          }
+
+          // ตัดรหัสซ้ำในไฟล์เดียวกันเพื่อป้องกัน Primary Key ชนกัน
+          const uniqueMap = new Map();
+          cleaned.forEach((row) => uniqueMap.set(row.emp_code, row));
+          const uniqueRows = Array.from(uniqueMap.values());
+
+          const ok = confirm(`พบรายชื่อ ${uniqueRows.length} คน ต้องการล้างข้อมูลเดิมบน Supabase แล้วนำเข้าชุดใหม่หรือไม่?`);
+          if (!ok) {
+            csvInput.value = "";
+            return;
+          }
+
+          try {
+            adminPoolInfo.textContent = "กำลังอัปโหลดรายชื่อขึ้น Supabase...";
+            const { error: delWinErr } = await supabaseClient.from("winners").delete().neq("id", 0);
+            if (delWinErr) throw delWinErr;
+
+            const { error: delEmpErr } = await supabaseClient.from("employees").delete().neq("emp_code", "");
+            if (delEmpErr) throw delEmpErr;
+
+            // อัปโหลดเป็นชุด (Chunk ละ 500 แถว)
+            const chunkSize = 500;
+            for (let i = 0; i < uniqueRows.length; i += chunkSize) {
+              const chunk = uniqueRows.slice(i, i + chunkSize);
+              const { error: insErr } = await supabaseClient.from("employees").insert(chunk);
+              if (insErr) throw insErr;
+            }
+
+            csvInput.value = "";
+            currentCandidate = null;
+            setReelsToCode("000000", false);
+            nameDisplay.textContent = "";
+            deptDisplay.textContent = "";
+            await fetchAllFromSupabase();
+            alert(`อัปโหลดขึ้น Supabase สำเร็จทั้งหมด ${uniqueRows.length} คน`);
+          } catch (err) {
+            console.error(err);
+            alert("อัปโหลดขึ้น Supabase ไม่สำเร็จ กรุณาลองอีกครั้ง");
+          }
+        },
+        error: () => {
+          alert("เกิดข้อผิดพลาดในการอ่านไฟล์ CSV");
+        }
+      });
+    });
+
+    refreshBtn.addEventListener("click", () => {
+      fetchAllFromSupabase();
+    });
+
+    resetBtn.addEventListener("click", async () => {
+      if (isSpinning) return;
+      const ok = confirm("ยืนยันล้างประวัติผู้ได้รับรางวัลทั้งหมด และคืนสิทธิ์สุ่มให้พนักงานทุกคน?");
+      if (!ok) return;
+
+      try {
+        const { error: delWinErr } = await supabaseClient.from("winners").delete().neq("id", 0);
+        if (delWinErr) throw delWinErr;
+
+        const { error: updEmpErr } = await supabaseClient
+          .from("employees")
+          .update({ is_eligible: true })
+          .neq("emp_code", "");
+        if (updEmpErr) throw updEmpErr;
+
+        currentCandidate = null;
+        setReelsToCode("000000", false);
+        nameDisplay.textContent = "";
+        deptDisplay.textContent = "";
+        await fetchAllFromSupabase();
+        alert("ล้างผลรางวัลและคืนสิทธิ์ทุกคนเรียบร้อยแล้ว");
+      } catch (err) {
+        console.error(err);
+        alert("ไม่สามารถรีเซ็ตข้อมูลได้ กรุณาลองอีกครั้ง");
+      }
+    });
+
+    exportBtn.addEventListener("click", () => {
+      if (winnersList.length === 0) return;
+
+      const wsData = [
+        ["ลำดับที่", "รหัสพนักงาน", "ชื่อ", "แผนก"],
+        ...winnersList.map((w) => [w.order, w.code, w.name, w.dept])
+      ];
+
+      const ws = XLSX.utils.aoa_to_sheet(wsData);
+      for (let row = 2; row <= winnersList.length + 1; row++) {
+        const cellRef = `B${row}`;
+        if (ws[cellRef]) ws[cellRef].t = "s";
+      }
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "RJRH_LUCKY_DRAW_2026");
+      XLSX.writeFile(wb, "RJRH_LUCKY_DRAW_2026.xlsx");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+
+      if (isModalOpen) {
+        e.preventDefault();
+        confirmWinBtn.click();
+        return;
+      }
+
+      if (activeTab !== "drawPage") return;
+      if (document.activeElement && document.activeElement.tagName === "BUTTON") return;
+
+      e.preventDefault();
+      startAutoDraw();
+    });
+
+    window.addEventListener("resize", () => {
+      if (!isSpinning) {
+        setReelsToCode(currentCandidate ? currentCandidate.code : "000000", Boolean(currentCandidate));
+      }
+    });
+
+    buildReelStrips();
+    setReelsToCode("000000", false);
+    fetchAllFromSupabase();
+  </script>
+</body>
+</html>
